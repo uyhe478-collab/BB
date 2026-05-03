@@ -1,0 +1,123 @@
+local Player = game.Players.LocalPlayer
+local Mouse = Player:GetMouse()
+local RunService = game:GetService("RunService")
+
+-- สร้างปืน BB Gun
+local Tool = Instance.new("Tool", Player.Backpack)
+Tool.Name = "Medic BB Gun"
+
+local Handle = Instance.new("Part", Tool)
+Handle.Name = "Handle"
+Handle.Size = Vector3.new(0.5, 0.5, 2)
+Handle.Color = Color3.fromRGB(50, 150, 255)
+
+-- ตัวแปรระบบ
+local Healing = false
+local TargetPlayer = nil
+local Charge = 0 -- 0 ถึง 100
+local IsSupercharged = false
+
+-- UI แสดงสถานะ Charge (แถบสีเขียวสี่เหลี่ยมแนวนอนด้านบน)
+local ScreenGui = Instance.new("ScreenGui", Player.PlayerGui)
+local ChargeBarFrame = Instance.new("Frame", ScreenGui)
+ChargeBarFrame.Size = UDim2.new(0, 300, 0, 40)
+ChargeBarFrame.Position = UDim2.new(0.5, -150, 0.05, 0)
+ChargeBarFrame.BackgroundColor3 = Color3.new(0.2, 0.2, 0.2)
+
+local ChargeBar = Instance.new("Frame", ChargeBarFrame)
+ChargeBar.Size = UDim2.new(0, 0, 1, 0)
+ChargeBar.BackgroundColor3 = Color3.new(0, 1, 0) -- สีเขียว
+
+local ChargeText = Instance.new("TextLabel", ChargeBarFrame)
+ChargeText.Size = UDim2.new(1, 0, 1, 0)
+ChargeText.BackgroundTransparency = 1
+ChargeText.Text = "CHARGE: 0%"
+ChargeText.TextColor3 = Color3.new(1, 1, 1)
+
+-- ระบบ Beam สายฮีล
+local Beam = Instance.new("Beam", Handle)
+local A0 = Instance.new("Attachment", Handle)
+local A1 = Instance.new("Attachment")
+Beam.Attachment0 = A0
+Beam.Enabled = false
+Beam.Width0 = 0.5
+Beam.Width1 = 0.5
+Beam.Color = ColorSequence.new(Color3.new(0, 1, 0))
+
+-- ฟังก์ชันทำให้เป็นอมตะ
+local function SetInvincible(char, state)
+    for _, part in pairs(char:GetChildren()) do
+        if part:IsA("BasePart") then
+            part.Transparency = state and 0.5 or 0 -- ตัวใสๆ ตอนเป็นอมตะ
+        end
+    end
+    if state then
+        char.Humanoid.MaxHealth = math.huge
+        char.Humanoid.Health = math.huge
+    else
+        char.Humanoid.MaxHealth = 100
+        char.Humanoid.Health = 100
+    end
+end
+
+-- ระบบ Loop ฮีลและชาร์จ
+RunService.RenderStepped:Connect(function()
+    if Healing and TargetPlayer and TargetPlayer.Character then
+        local targetPos = TargetPlayer.Character.HumanoidRootPart.Position
+        A1.Parent = TargetPlayer.Character.HumanoidRootPart
+        Beam.Attachment1 = A1
+        Beam.Enabled = true
+        
+        -- เพิ่มเลือดให้เพื่อน
+        if TargetPlayer.Character.Humanoid.Health < TargetPlayer.Character.Humanoid.MaxHealth then
+            TargetPlayer.Character.Humanoid.Health += 0.5
+        end
+        
+        -- เพิ่มเกจ Charge
+        if Charge < 100 and not IsSupercharged then
+            Charge += 0.1
+            ChargeBar.Size = UDim2.new(Charge/100, 0, 1, 0)
+            ChargeText.Text = "CHARGE: "..math.floor(Charge).."%"
+        end
+    else
+        Beam.Enabled = false
+    end
+end)
+
+-- กดใช้ปืน
+Tool.Activated:Connect(function()
+    if Mouse.Target and Mouse.Target.Parent:FindFirstChild("Humanoid") then
+        TargetPlayer = game.Players:GetPlayerFromCharacter(Mouse.Target.Parent)
+        if TargetPlayer and TargetPlayer ~= Player then
+            Healing = true
+        end
+    end
+end)
+
+Tool.Deactivated:Connect(function()
+    Healing = false
+    TargetPlayer = nil
+end)
+
+-- กดปุ่ม (ขวา/ซ้าย พร้อมกันหรือปุ่มพิเศษ) เพื่อใช้ Supercharge เมื่อชาร์จเต็ม 100%
+Mouse.KeyDown:Connect(function(key)
+    if (key == "q" or key == "e") and Charge >= 100 and not IsSupercharged then
+        IsSupercharged = true
+        ChargeText.Text = "SUPERCHARGE ACTIVE!"
+        ChargeBar.BackgroundColor3 = Color3.new(1, 1, 0) -- เปลี่ยนเป็นสีเหลือง
+        
+        -- อมตะทั้งคู่
+        SetInvincible(Player.Character, true)
+        if TargetPlayer then SetInvincible(TargetPlayer.Character, true) end
+        
+        task.wait(8) -- อมตะ 8 วินาที
+        
+        SetInvincible(Player.Character, false)
+        if TargetPlayer then SetInvincible(TargetPlayer.Character, false) end
+        
+        IsSupercharged = false
+        Charge = 0
+        ChargeBar.BackgroundColor3 = Color3.new(0, 1, 0)
+        ChargeBar.Size = UDim2.new(0, 0, 1, 0)
+    end
+end)
