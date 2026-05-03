@@ -1,0 +1,103 @@
+local Player = game.Players.LocalPlayer
+local Mouse = Player:GetMouse()
+local RunService = game:GetService("RunService")
+
+-- 1. สร้าง UI เมนู (มีปุ่มเปิด/ปิด)
+local ScreenGui = Instance.new("ScreenGui", Player.PlayerGui)
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 350, 0, 50)
+MainFrame.Position = UDim2.new(0.5, -175, 0.02, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(0, 150, 0) -- สีเขียวแนวสี่เหลี่ยมแนวนอน
+MainFrame.Visible = true
+
+local ChargeLabel = Instance.new("TextLabel", MainFrame)
+ChargeLabel.Size = UDim2.new(1, 0, 1, 0)
+ChargeLabel.BackgroundTransparency = 1
+ChargeLabel.Text = "MEDIC READY | CHARGE: 0%"
+ChargeLabel.TextColor3 = Color3.new(1, 1, 1)
+ChargeLabel.TextScaled = true
+
+-- ปุ่ม เปิด/ปิด เมนู (อยู่มุมขวาบน)
+local ToggleBtn = Instance.new("TextButton", ScreenGui)
+ToggleBtn.Size = UDim2.new(0, 80, 0, 30)
+ToggleBtn.Position = UDim2.new(0.9, 0, 0.02, 0)
+ToggleBtn.Text = "ON / OFF"
+ToggleBtn.BackgroundColor3 = Color3.new(0.2, 0.2, 0.2)
+ToggleBtn.TextColor3 = Color3.new(1, 1, 1)
+
+ToggleBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+end)
+
+-- 2. ระบบอาวุธ
+local Charge = 0
+local IsUber = false
+
+-- ปืน BB Gun (Heal)
+local MedicGun = Instance.new("Tool", Player.Backpack)
+MedicGun.Name = "Medic BB Gun"
+local GunHandle = Instance.new("Part", MedicGun); GunHandle.Name = "Handle"; GunHandle.Size = Vector3.new(1,1,2); GunHandle.Color = Color3.new(0,0,1)
+
+-- มีดผ่าตัด (Bonesaw - ฆ่าคนได้)
+local Saw = Instance.new("Tool", Player.Backpack)
+Saw.Name = "Ubersaw"
+local SawHandle = Instance.new("Part", Saw); SawHandle.Name = "Handle"; SawHandle.Size = Vector3.new(0.5, 3, 0.5)
+
+-- 3. ระบบ Beam สายฮีลแบบขยับได้
+local Beam = Instance.new("Beam", GunHandle)
+local Att0 = Instance.new("Attachment", GunHandle)
+local Att1 = Instance.new("Attachment")
+Beam.Attachment0 = Att0
+Beam.Width0 = 0.5; Beam.Width1 = 0.5
+Beam.Color = ColorSequence.new(Color3.new(0, 1, 0))
+Beam.Enabled = false
+
+-- 4. การทำงานของปืนฮีล
+local Healing = false
+local Target = nil
+
+MedicGun.Activated:Connect(function()
+    if Mouse.Target and Mouse.Target.Parent:FindFirstChild("Humanoid") then
+        Target = game.Players:GetPlayerFromCharacter(Mouse.Target.Parent)
+        if Target and Target ~= Player then Healing = true end
+    end
+end)
+
+MedicGun.Deactivated:Connect(function() Healing = false; Beam.Enabled = false end)
+
+-- 5. การทำงานของมีด (ฆ่าคน)
+Saw.Activated:Connect(function()
+    local hit = Mouse.Target
+    if hit and hit.Parent:FindFirstChild("Humanoid") then
+        local targetHum = hit.Parent.Humanoid
+        targetHum.Health = 0 -- ฆ่าทันทีแบบของจริง
+        Charge = math.min(Charge + 25, 100) -- ตีแล้วได้ชาร์จ 25%
+    end
+end)
+
+-- Loop ระบบ
+RunService.RenderStepped:Connect(function()
+    if Healing and Target and Target.Character then
+        Att1.Parent = Target.Character.HumanoidRootPart
+        Beam.Attachment1 = Att1
+        Beam.Enabled = true
+        Target.Character.Humanoid.Health += 0.5
+        if Charge < 100 then Charge += 0.1 end
+    end
+    ChargeLabel.Text = "CHARGE: "..math.floor(Charge).."%"
+    if Charge >= 100 then ChargeLabel.Text = "SUPERCHARGE READY! (Press Q)" end
+end)
+
+-- 6. ระบบอมตะ (Supercharge)
+Mouse.KeyDown:Connect(function(k)
+    if k == "q" and Charge >= 100 then
+        Charge = 0
+        Player.Character.Humanoid.MaxHealth = math.huge
+        Player.Character.Humanoid.Health = math.huge
+        MainFrame.BackgroundColor3 = Color3.new(1, 0, 0) -- เปลี่ยนเป็นสีแดงตอนอมตะ
+        task.wait(10)
+        Player.Character.Humanoid.MaxHealth = 100
+        Player.Character.Humanoid.Health = 100
+        MainFrame.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+    end
+end)
